@@ -17,3 +17,4 @@ router
   .delete(tourController.deleteTour);
 
 export default router;
+

@@ -1,16 +1,4 @@
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const toursFile = path.join(
-  __dirname,
-  '..',
-  'dev-data',
-  'data',
-  'tours-simple.json',
-);
-const tours = JSON.parse(fs.readFileSync(toursFile, 'utf-8'));
+import Tour from './../models/tourModel.js';
 
 
 export const checkID = (req, res, next, val) => {
