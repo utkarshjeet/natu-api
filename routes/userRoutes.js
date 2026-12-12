@@ -1,11 +1,12 @@
 import express from 'express';
 import * as userController from './../controllers/userController.js';
 import * as authController from './../controllers/authController.js';
+import { loginLimiter } from '../utils/rateLimiter.js';
 
 const router = express.Router();
 
 router.post('/signup', authController.signup);
-router.post('/login', authController.login);
+router.post('/login', loginLimiter, authController.login);
 
 router
   .route('/')
