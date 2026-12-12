@@ -1,5 +1,14 @@
+import jwt from 'jsonwebtoken';
+import 'dotenv/config';
 import User from '../models/userModel.js';
 import catchAsync from '../utils/catchAsync.js';
+
+const signToken = (id) => {
+    return jwt.sign({ id }, process.env.JWT_SECRET, {
+        expiresIn: process.env.JWT_EXPIRES_IN
+    });
+}
+
 
 export const signup = catchAsync(async (req, res) => {
     
@@ -11,11 +20,51 @@ export const signup = catchAsync(async (req, res) => {
                 passwordConfirm: req.body.passwordConfirm   
             }
         );
+
+        const token = signToken(newUser._id);
+
         res.status(201).json({
-            status: 'success',  
+            status: 'success', 
+            token, 
             data: {
                 user: newUser
             }
         });
     
+});
+
+
+export const login = catchAsync(async (req, res) => {
+    const { email, password } = req.body;
+
+    // Validate input types
+    if (
+        typeof email !== 'string' ||
+        typeof password !== 'string' ||
+        !email.trim() ||
+        !password
+    ) {
+        return res.status(400).json({
+            status: 'fail',
+            message: 'Please provide valid email and password!'
+        });
+    }
+
+    const user = await User.findOne({
+        email: email.trim().toLowerCase()
+    }).select('+password');
+
+    if (!user || !(await user.correctPassword(password, user.password))) {
+        return res.status(401).json({
+            status: 'fail',
+            message: 'Incorrect email or password'
+        });
+    }
+
+    const token = signToken(user._id);
+
+    res.status(200).json({
+        status: 'success',
+        token
+    });
 });
