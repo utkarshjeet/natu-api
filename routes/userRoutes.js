@@ -8,8 +8,10 @@ const router = express.Router();
 router.post('/signup', authController.signup);
 router.post('/login', loginLimiter, authController.login);
 
-router.post('/reset-password',  authController.resetPassword);
+router.patch('/reset-password/:token',  authController.resetPassword);
 router.post('/forgot-password',  authController.forgotPassword);
+
+router.patch('/update-password', authController.protect, authController.updatePassword);
 
 router
   .route('/')

@@ -3,10 +3,25 @@ import jwt from 'jsonwebtoken';
 import 'dotenv/config';
 import User from '../models/userModel.js';
 import catchAsync from '../utils/catchAsync.js';
+import AppError from '../utils/appError.js';
+import sendEmail from '../utils/email.js';
+import crypto from 'crypto';
 
 const signToken = (id) => {
     return jwt.sign({ id }, process.env.JWT_SECRET, {
         expiresIn: process.env.JWT_EXPIRES_IN
+    });
+}
+
+const createSendToken = (user, statusCode, res) => {
+    const token = signToken(user._id);
+
+    res.status(statusCode).json({
+        status: 'success',
+        token,  
+        data: {
+            user
+        }
     });
 }
 
@@ -26,13 +41,12 @@ export const signup = catchAsync(async (req, res) => {
         const token = signToken(newUser._id);
 
         res.status(201).json({
-            status: 'success', 
-            token, 
+            status: 'success',
+            token,
             data: {
                 user: newUser
             }
         });
-    
 });
 
 
@@ -65,10 +79,7 @@ export const login = catchAsync(async (req, res) => {
 
     const token = signToken(user._id);
 
-    res.status(200).json({
-        status: 'success',
-        token
-    });
+    createSendToken(user, 200, res);
 });
 
 
@@ -133,9 +144,77 @@ export const forgotPassword = catchAsync(async (req, res, next) => {
 
     const resetToken = user.createPasswordResetToken();
     await user.save({ validateBeforeSave: false });
-    
+
+    const resetURL = `${req.protocol}://${req.get('host')}/api/v1/users/reset-password/${resetToken}`;  
+
+    try {
+
+    await sendEmail({
+        email: user.email,
+        subject: 'Your password reset token (valid for 10 minutes)',
+        message: `Forgot your password? Click this link to reset it: ${resetURL}`
+    });
+
+    createSendToken(user, 200, res);
+}
+    catch (err) {
+        user.passwordResetToken = undefined;
+        user.passwordResetExpires = undefined;
+        await user.save({ validateBeforeSave: false }); 
+
+    return res.status(500).json({
+        status: 'error',
+        message: 'There was an error sending the email. Try again later!'
+    });
+    }
+
+
+
+
 });
 
 export const resetPassword = catchAsync(async (req, res, next) => {
-    // Implement password reset logic here
+    
+    const hashedToken = crypto.createHash('sha256').update(req.params.token).digest('hex');
+
+    const user = await User.findOne({
+        passwordResetToken: hashedToken,
+        passwordResetExpires: { $gt: Date.now() }
+    });
+
+    if (!user) {
+        return res.status(400).json({
+            status: 'fail',
+            message: 'Token is invalid or has expired'
+        });
+    }
+
+    user.password = req.body.password;
+    user.passwordConfirm = req.body.passwordConfirm;
+    user.passwordResetToken = undefined;
+    user.passwordResetExpires = undefined;
+    await user.save();
+
+    createSendToken(user, 200, res);
+});
+
+
+export const updatePassword = catchAsync(async (req, res, next) => {
+
+    const user = await User.findById(req.user.id).select('+password');
+
+    if (!(await user.correctPassword(req.body.currentPassword, user.password))) {
+        return res.status(401).json({
+            status: 'fail',
+            message: 'Your current password is incorrect.'
+        });
+    }
+
+    user.password = req.body.newPassword;
+    user.passwordConfirm = req.body.newPasswordConfirm;
+    await user.save();
+
+    const token = signToken(user._id);
+
+    createSendToken(user, 200, res);
 });
