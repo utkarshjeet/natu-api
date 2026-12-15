@@ -26,6 +26,20 @@ export const getAllUsers = catchAsync(async (req, res, next) => {
   });
 });
 
+
+export const deleteMe = catchAsync(async (req, res, next) => {
+  req.user.active = false;
+  await req.user.save({ validateBeforeSave: false });
+
+  res.status(204).json({
+    status: 'success',
+    data: null
+  });
+});
+
+
+
+
 export const getUser = catchAsync(async (req, res, next) => {
   const user = await User.findById(req.params.id);
 
@@ -51,7 +65,6 @@ export const createUser = catchAsync(async (req, res, next) => {
       user: newUser
     }
   });
-  next();
 });
 
 export const updateMe = catchAsync(async (req, res, next) => {

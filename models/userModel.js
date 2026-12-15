@@ -69,6 +69,10 @@ userSchema.pre('save', function () {
   this.passwordChangedAt = Date.now() - 1000;
 });
 
+userSchema.pre(/^find/, function () {
+  this.find({ active: { $ne: false } });
+});
+
 userSchema.methods.correctPassword = async function (
   candidatePassword,
   userPassword,
