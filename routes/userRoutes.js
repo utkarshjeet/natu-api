@@ -13,6 +13,10 @@ router.post('/forgot-password',  authController.forgotPassword);
 
 router.patch('/update-password', authController.protect, authController.updatePassword);
 
+router.patch('/updateme', authController.protect, userController.updateMe);
+
+
+
 router
   .route('/')
   .get(userController.getAllUsers)
